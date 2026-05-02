@@ -1,0 +1,26 @@
+# build artifacts
+dist/
+
+# нечего деплоить из этих
+Брендбук/
+*.HEIC
+Снимок экрана*.png
+lintu-live-menu.html
+
+# python
+__pycache__/
+*.pyc
+.venv/
+
+# secrets — не должны попадать в репо
+service_account.json
+*.pem
+*.key
+
+# OS
+.DS_Store
+.idea/
+.vscode/
+
+# локальные настройки Claude Code
+.claude/

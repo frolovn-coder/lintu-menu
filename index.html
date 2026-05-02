@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>lintu — live menu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500&family=Inter+Tight:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue: #393AC6;
+    --blue-deep: #2A2BA8;
+    --blue-soft: #4A4BD8;
+    --cream: #F5F1E8;
+    --orange: #FE8A66;
+    --gold: #FFC857;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    background-color: #393AC6;
+    background-color: var(--blue);
+    color: #F5F1E8;
+    color: var(--cream);
+    font-family: 'Inter Tight', sans-serif;
+    overflow: hidden;
+  }
+
+  body {
+    background: #393AC6; /* fallback для старых ТВ-браузеров без var() */
+    background:
+      radial-gradient(ellipse at top right, #4A4BD8 0%, transparent 60%),
+      radial-gradient(ellipse at bottom left, #2A2BA8 0%, transparent 70%),
+      #393AC6;
+    background:
+      radial-gradient(ellipse at top right, var(--blue-soft) 0%, transparent 60%),
+      radial-gradient(ellipse at bottom left, var(--blue-deep) 0%, transparent 70%),
+      var(--blue);
+    position: relative;
+  }
+
+  /* SVG-шум убран — на слабых ТВ-GPU feTurbulence фильтр кушает CPU. */
+
+  .stage {
+    height: 100vh;
+    width: 100vw;
+    padding: 32px 48px 24px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* HEADER */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-bottom: 18px;
+    border-bottom: 1px solid rgba(245, 241, 232, 0.2);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    line-height: 1;
+  }
+
+  .brand-logo {
+    height: 64px;
+    width: auto;
+    display: block;
+  }
+
+  .brand .tag {
+    font-family: 'Unbounded', sans-serif;
+    font-weight: 400;
+    font-size: 14px;
+    opacity: 0.65;
+    letter-spacing: 0.05em;
+    text-transform: lowercase;
+    padding-left: 18px;
+    border-left: 1px solid rgba(245, 241, 232, 0.25);
+  }
+
+  .meta {
+    text-align: right;
+    font-size: 14px;
+    line-height: 1.5;
+    opacity: 0.75;
+  }
+
+  .meta .live {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 500;
+    color: var(--cream);
+    opacity: 1;
+    margin-bottom: 2px;
+  }
+
+  .meta .live::before {
+    content: '';
+    width: 8px; height: 8px;
+    background: var(--orange);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  .meta.offline .live { opacity: 0.6; }
+  .meta.offline .live::before {
+    background: rgba(245, 241, 232, 0.3);
+    animation: none;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  /* MAIN */
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 22px 0 16px;
+    min-height: 0;
+  }
+
+  .primaries {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(var(--primary-cols, 3), 1fr);
+    gap: 28px 36px;
+    min-height: 0;
+  }
+
+  .category {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .cat-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid rgba(245, 241, 232, 0.25);
+    gap: 12px;
+  }
+
+  .cat-name {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    text-transform: lowercase;
+  }
+
+  .cat-volumes {
+    display: flex;
+    gap: 14px;
+    font-family: 'Unbounded', sans-serif;
+    font-size: 11px;
+    opacity: 0.6;
+  }
+  .cat-volumes span {
+    font-variant-numeric: tabular-nums;
+    min-width: 32px;
+    text-align: right;
+  }
+
+  .items { display: flex; flex-direction: column; }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    column-gap: 14px;
+    padding: 8px 0;
+    border-bottom: 1px dashed rgba(245, 241, 232, 0.10);
+  }
+
+  .row .name {
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .row .name .cold {
+    font-size: 10px;
+    color: var(--orange);
+    opacity: 0.85;
+  }
+
+  .row .prices {
+    display: flex;
+    gap: 14px;
+    font-family: 'Unbounded', sans-serif;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .row .prices span { min-width: 32px; text-align: right; }
+  .row .prices span.empty { opacity: 0.18; }
+
+  /* СТС × Lintu */
+  .collab {
+    align-self: center;
+    background: rgba(255, 200, 87, 0.08);
+    border: 1px dashed var(--gold);
+    border-radius: 50% / 22%;
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    text-align: center;
+  }
+
+  .collab .badge {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 12px;
+    letter-spacing: 0.15em;
+    color: var(--gold);
+    text-transform: uppercase;
+  }
+
+  .collab .name {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 16px;
+    font-weight: 500;
+  }
+
+  .collab .price {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 18px;
+    color: var(--orange);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Допы */
+  .extras {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    padding: 12px 0 0;
+    border-top: 1px solid rgba(245, 241, 232, 0.15);
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+
+  .extras .label {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    opacity: 0.55;
+  }
+
+  .extras .item {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+  }
+
+  .extras .item .price {
+    font-family: 'Unbounded', sans-serif;
+    color: var(--orange);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .extras .sep {
+    width: 4px; height: 4px;
+    border-radius: 50%;
+    background: var(--cream);
+    opacity: 0.25;
+  }
+
+  /* BOTTOM ROW: app promo + промо-акции */
+  .bottom-row {
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) 2fr;
+    gap: 28px;
+    padding: 16px 0 0;
+    border-top: 1px solid rgba(245, 241, 232, 0.15);
+  }
+
+  .app-promo {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .app-promo .qr {
+    width: 130px;
+    height: 130px;
+    border-radius: 12px;
+    background: var(--cream);
+    padding: 8px;
+    flex-shrink: 0;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
+    display: block;
+  }
+
+  .app-promo .app-text {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    line-height: 1.3;
+  }
+
+  .app-promo .app-title {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 16px;
+    font-weight: 500;
+    text-transform: lowercase;
+    letter-spacing: -0.01em;
+  }
+
+  .app-promo .app-cashback {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 13px;
+    color: var(--gold);
+    margin-top: 2px;
+    letter-spacing: 0.02em;
+    line-height: 1.35;
+    white-space: pre-line;
+  }
+
+  .promotions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .promo {
+    border: 1px dashed rgba(254, 138, 102, 0.5);
+    border-radius: 12px;
+    padding: 10px 14px;
+    background: rgba(254, 138, 102, 0.06);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 56px;
+  }
+
+  .promo .promo-tag {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    color: var(--orange);
+    text-transform: uppercase;
+  }
+
+  .promo .promo-body {
+    font-size: 13px;
+    line-height: 1.3;
+    opacity: 0.9;
+    white-space: pre-line;
+  }
+
+  .promo.placeholder .promo-body {
+    opacity: 0.4;
+    font-style: italic;
+  }
+
+  .legend { font-size: 10px; opacity: 0.7; text-transform: none; letter-spacing: 0.05em; }
+  .legend .star { color: var(--orange); }
+
+  .extras .legend {
+    margin-left: auto;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  /* состояние загрузки / ошибки */
+  .placeholder {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Unbounded', sans-serif;
+    font-size: 18px;
+    opacity: 0.6;
+    text-align: center;
+    line-height: 1.5;
+  }
+  .placeholder.error { color: var(--orange); opacity: 0.85; }
+
+  /* === АДАПТИВ === */
+
+  /* большие 4K-экраны — увеличиваем шрифты, чтобы было видно с дальней дистанции */
+  @media (min-width: 2400px) {
+    .cat-name { font-size: 32px; }
+    .cat-volumes { font-size: 16px; }
+    .row .name { font-size: 22px; }
+    .row .prices { font-size: 20px; }
+    .row .prices span { min-width: 48px; }
+    .brand-logo { height: 96px; }
+    .brand .tag { font-size: 20px; }
+    .meta { font-size: 20px; }
+    .extras { font-size: 18px; }
+    .extras .label { font-size: 16px; }
+    .app-promo .qr { width: 180px; height: 180px; }
+    .app-promo .app-title { font-size: 22px; }
+    .app-promo .app-cashback { font-size: 18px; }
+    .promo .promo-tag { font-size: 14px; }
+    .promo .promo-body { font-size: 18px; }
+  }
+
+  /* планшеты и узкие десктопы — 2 колонки, разрешаем скролл */
+  @media (max-width: 1100px) {
+    html, body {
+      overflow-y: auto;
+      overflow-x: hidden;
+      height: auto;
+    }
+    body { min-height: 100vh; }
+    .stage {
+      height: auto;
+      min-height: 100vh;
+      padding: 24px 28px;
+    }
+    .primaries {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 22px 28px;
+    }
+    .bottom-row {
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+  }
+
+  /* телефоны — одна колонка, вертикальный стэк всего */
+  @media (max-width: 640px) {
+    .stage { padding: 18px 16px; }
+    main {
+      padding: 14px 0 6px;
+      gap: 14px;
+    }
+    header {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+      padding-bottom: 14px;
+    }
+    .meta { text-align: left; }
+    .brand-logo { height: 48px; }
+    .brand .tag {
+      font-size: 11px;
+      padding-left: 12px;
+    }
+    .primaries {
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+    .cat-name { font-size: 18px; }
+    .cat-volumes { font-size: 10px; gap: 10px; }
+    .cat-volumes span { min-width: 28px; }
+    .row { padding: 7px 0; }
+    .row .name { font-size: 14px; }
+    .row .prices { font-size: 13px; gap: 10px; }
+    .row .prices span { min-width: 28px; }
+    .extras {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .extras .legend {
+      margin-left: 0;
+      font-size: 11px;
+    }
+    .bottom-row {
+      grid-template-columns: 1fr;
+      gap: 16px;
+      padding-top: 14px;
+    }
+    .app-promo { gap: 14px; }
+    .app-promo .qr { width: 100px; height: 100px; padding: 6px; }
+    .app-promo .app-title { font-size: 14px; }
+    .app-promo .app-cashback { font-size: 12px; }
+    .promotions { gap: 8px; }
+    .promo {
+      padding: 8px 12px;
+      min-height: 48px;
+    }
+    .promo .promo-tag { font-size: 9px; }
+    .promo .promo-body { font-size: 12px; }
+  }
+
+  /* очень узкие экраны — акции в один столбец 4×1 */
+  @media (max-width: 380px) {
+    .promotions {
+      grid-template-columns: 1fr;
+      grid-template-rows: repeat(4, auto);
+    }
+    .app-promo {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <header>
+    <div class="brand">
+      <img class="brand-logo" src="lintu-logo.png" alt="lintu" width="600" height="231" decoding="async" />
+      <span class="tag">live menu · весна 26</span>
+    </div>
+    <div class="meta" id="meta">
+      <div class="live">в эфире</div>
+      <div id="updated">загрузка...</div>
+    </div>
+  </header>
+
+  <main id="main"><div class="placeholder">загрузка меню...</div></main>
+
+  <!-- нижний этаж: слева приложение/кешбек + QR, справа 4 промо-акции -->
+  <div class="bottom-row">
+    <div class="app-promo">
+      <img class="qr"
+           src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=https%3A%2F%2Ftaplink.cc%2Flintu&color=000000&bgcolor=F5F1E8&qzone=1"
+           alt="QR — taplink.cc/lintu"
+           width="130" height="130" decoding="async" loading="lazy" />
+      <div class="app-text">
+        <div class="app-title">приложение lintu</div>
+        <div class="app-cashback">+ кешбек на каждый заказ</div>
+      </div>
+    </div>
+
+    <div class="promotions">
+      <!-- TODO: замени promo-body на текст реальной акции, и убери класс .placeholder -->
+      <div class="promo placeholder">
+        <div class="promo-tag">акция №1</div>
+        <div class="promo-body">текст добавится позже</div>
+      </div>
+      <div class="promo placeholder">
+        <div class="promo-tag">акция №2</div>
+        <div class="promo-body">текст добавится позже</div>
+      </div>
+      <div class="promo placeholder">
+        <div class="promo-tag">акция №3</div>
+        <div class="promo-body">текст добавится позже</div>
+      </div>
+      <div class="promo placeholder">
+        <div class="promo-tag">акция №4</div>
+        <div class="promo-body">текст добавится позже</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- INLINE DATA: подменяется на этапе сборки скриптом scripts/build.py.
+     Если значение `{}` — страница откроется в режиме "только fetch" (для разработки). -->
+<script id="menu-data" type="application/json">{}</script>
+
+<script>
+  const SHEET_ID = '1J4nnMVvObBRkRLreFZB3CTvi-S25lIFuIVWxIccsb5A';
+  const GIDS = {
+    menu:     '675277046',
+    promos:   '1815313017',
+    settings: '1946426947',
+  };
+  const csvUrl = (gid) => `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${gid}`;
+  const REFRESH_MS = 30 * 1000;
+  const CACHE_KEY = 'lintu-menu-cache-v2';
+  const VOLUMES = ['0.2', '0.3', '0.4'];
+  // три визуальных блока в листе "Меню": B-E, G-J, L-O (0-индексы колонок)
+  const BLOCKS = [
+    { nameCol: 1,  priceCols: [2, 3, 4]   },
+    { nameCol: 6,  priceCols: [7, 8, 9]   },
+    { nameCol: 11, priceCols: [12, 13, 14] },
+  ];
+
+  function parseCSV(text) {
+    const rows = [];
+    let row = [], cell = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+        else if (c === '"') q = false;
+        else cell += c;
+      } else {
+        if (c === '"') q = true;
+        else if (c === ',') { row.push(cell); cell = ''; }
+        else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+        else if (c !== '\r') cell += c;
+      }
+    }
+    if (cell.length || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+
+  const isPrice = v => /^\d{2,4}$/.test(String(v || '').trim());
+
+  function parseMenu(rows) {
+    const cats = new Map();
+    for (const block of BLOCKS) {
+      let current = null;
+      for (const row of rows) {
+        const raw = (row[block.nameCol] || '').trim();
+        if (!raw) continue;
+        const prices = block.priceCols.map(c => {
+          const v = (row[c] || '').trim();
+          return isPrice(v) ? parseInt(v, 10) : null;
+        });
+        const hasPrice = prices.some(p => p !== null);
+        // легенда вида "*этот напиток можно сделать холодным" — пропускаем
+        if (!hasPrice && (/^\*/.test(raw) || /холодным/i.test(raw))) continue;
+        // случайные хвосты заголовка с числами объёма ("0.3", "0.4") — пропускаем
+        if (/^0\.\d/.test(raw)) continue;
+        if (!hasPrice) {
+          const title = raw.replace(/^ТЕКУЩЕЕ МЕНЮ\s+/i, '').trim();
+          const key = title.toLowerCase();
+          if (!cats.has(key)) cats.set(key, { title, items: [], _keys: new Set() });
+          current = cats.get(key);
+        } else if (current) {
+          const cold = raw.includes('*');
+          const name = raw.replace(/\*/g, '').trim();
+          const k = name.toLowerCase();
+          if (current._keys.has(k)) continue;
+          current._keys.add(k);
+          current.items.push({ name, cold, prices });
+        }
+      }
+    }
+    return [...cats.values()].map(({ title, items }) => ({ title, items }));
+  }
+
+  function parsePromos(rows) {
+    const yes = v => /^(да|yes|true|1|✓|✔|on)$/i.test((v || '').trim());
+    return rows.slice(1)
+      .filter(r => r && (r[0] || '').trim())
+      .filter(r => yes(r[2]))
+      .slice(0, 4)
+      .map(r => ({ tag: (r[0] || '').trim(), text: (r[1] || '').trim() }));
+  }
+
+  function parseSettings(rows) {
+    const obj = {};
+    for (const r of rows.slice(1)) {
+      if (!r || !r[0]) continue;
+      const k = r[0].trim();
+      if (k) obj[k] = (r[1] || '').trim();
+    }
+    return obj;
+  }
+
+  function classify(title) {
+    const t = title.toLowerCase();
+    if (/^доп/.test(t)) return 'extras';
+    if (/(стс|ctc)/.test(t)) return 'collab';
+    return 'primary';
+  }
+
+  function escapeHTML(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function activeVolumes(items) {
+    return [0, 1, 2].filter(i => items.some(it => it.prices[i] !== null));
+  }
+
+  function renderCategory(cat) {
+    const vols = activeVolumes(cat.items);
+    const volsHtml = vols.map(i => `<span>${VOLUMES[i]}</span>`).join('');
+    const rowsHtml = cat.items.map(it => {
+      const cold = it.cold ? '<span class="cold">∗</span>' : '';
+      const pricesHtml = vols.map(i =>
+        it.prices[i] != null
+          ? `<span>${it.prices[i]}</span>`
+          : `<span class="empty">·</span>`
+      ).join('');
+      return `<div class="row">
+        <div class="name">${escapeHTML(it.name)}${cold}</div>
+        <div class="prices">${pricesHtml}</div>
+      </div>`;
+    }).join('');
+    return `<section class="category">
+      <div class="cat-head">
+        <div class="cat-name">${escapeHTML(cat.title)}</div>
+        <div class="cat-volumes">${volsHtml}</div>
+      </div>
+      <div class="items">${rowsHtml}</div>
+    </section>`;
+  }
+
+  function renderCollab(cat) {
+    if (!cat.items.length) return '';
+    const it = cat.items[0];
+    const price = it.prices.find(p => p !== null);
+    return `<div class="collab">
+      <div class="badge">${escapeHTML(cat.title)}</div>
+      <div class="name">${escapeHTML(it.name)}</div>
+      <div class="price">${price} ₽</div>
+    </div>`;
+  }
+
+  function renderExtras(cat) {
+    if (!cat.items.length) return '';
+    return `<div class="extras">
+      <div class="label">допы</div>
+      ${cat.items.map((it, i) => {
+        const price = it.prices.find(p => p !== null);
+        return `${i > 0 ? '<div class="sep"></div>' : ''}
+          <div class="item">
+            <span>${escapeHTML(it.name)}</span>
+            <span class="price">+${price}</span>
+          </div>`;
+      }).join('')}
+      <div class="legend"><span class="star">∗</span> можно сделать холодным</div>
+    </div>`;
+  }
+
+  function renderMenu(categories) {
+    const buckets = { primary: [], collab: null, extras: null };
+    for (const c of categories) {
+      const kind = classify(c.title);
+      if (kind === 'primary') buckets.primary.push(c);
+      else if (kind === 'collab') buckets.collab = c;
+      else if (kind === 'extras') buckets.extras = c;
+    }
+    const cols = Math.min(Math.max(buckets.primary.length, 1), 5);
+    let html = `<div class="primaries" style="--primary-cols:${cols}">`;
+    html += buckets.primary.map(renderCategory).join('');
+    html += '</div>';
+    if (buckets.collab) html += renderCollab(buckets.collab);
+    if (buckets.extras) html += renderExtras(buckets.extras);
+    document.getElementById('main').innerHTML = html;
+  }
+
+  function applySettings(s) {
+    if (!s) return;
+    if (s.qr_url) {
+      const u = encodeURIComponent(s.qr_url);
+      const qr = document.querySelector('.app-promo .qr');
+      if (qr) qr.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${u}&color=000000&bgcolor=F5F1E8&qzone=1`;
+    }
+    const map = {
+      app_title:    '.app-promo .app-title',
+      app_cashback: '.app-promo .app-cashback',
+      header_tag:   '.brand .tag',
+    };
+    for (const [k, sel] of Object.entries(map)) {
+      if (s[k] != null && s[k] !== '') {
+        const el = document.querySelector(sel);
+        if (el) el.textContent = s[k];
+      }
+    }
+  }
+
+  function renderPromos(promos) {
+    const cells = document.querySelectorAll('.promotions .promo');
+    cells.forEach((cell, i) => {
+      const p = promos && promos[i];
+      const tag = cell.querySelector('.promo-tag');
+      const body = cell.querySelector('.promo-body');
+      if (p && (p.tag || p.text)) {
+        tag.textContent = p.tag || `акция №${i + 1}`;
+        body.textContent = p.text || '';
+        cell.classList.remove('placeholder');
+      } else {
+        tag.textContent = `акция №${i + 1}`;
+        body.textContent = 'текст добавится позже';
+        cell.classList.add('placeholder');
+      }
+    });
+  }
+
+  function setUpdated(text, offline) {
+    document.getElementById('updated').textContent = text;
+    document.getElementById('meta').classList.toggle('offline', !!offline);
+  }
+
+  const FETCH_TIMEOUT_MS = 8000;
+  async function fetchCsv(gid) {
+    const url = `${csvUrl(gid)}&_=${Date.now()}`;
+    let to;
+    const timeout = new Promise(function (_, reject) {
+      to = setTimeout(function () { reject(new Error('timeout ' + FETCH_TIMEOUT_MS + 'ms')); }, FETCH_TIMEOUT_MS);
+    });
+    const req = fetch(url, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.text();
+    });
+    try { return await Promise.race([req, timeout]); }
+    finally { clearTimeout(to); }
+  }
+
+  // Полифилл Promise.allSettled — нужен для старых ТВ-браузеров (Tizen/WebOS до 2019).
+  const allSettled = (Promise.allSettled
+    ? Promise.allSettled.bind(Promise)
+    : function (ps) {
+        return Promise.all(ps.map(function (p) {
+          return Promise.resolve(p)
+            .then(function (v) { return { status: 'fulfilled', value: v }; })
+            .catch(function (e) { return { status: 'rejected', reason: e }; });
+        }));
+      });
+
+  function loadCache() {
+    try { return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}'); }
+    catch { return {}; }
+  }
+
+  // Пытается получить свежие данные:
+  //   1) /data.json (same-origin, после build.py — основной путь, не зависит от Google)
+  //   2) gviz CSV в docs.google.com (fallback для dev-режима без сборки)
+  async function fetchFreshData() {
+    // Path 1: same-origin
+    try {
+      const r = await Promise.race([
+        fetch('/data.json?_=' + Date.now(), { cache: 'no-store' }),
+        new Promise(function (_, rej) { setTimeout(function () { rej(new Error('data.json timeout')); }, FETCH_TIMEOUT_MS); }),
+      ]);
+      if (r && r.ok) {
+        const d = await r.json();
+        if (d && d.menu && d.menu.length) return { src: 'data.json', data: d };
+      }
+    } catch (_) {}
+
+    // Path 2: gviz fallback (dev / если нет data.json на хосте)
+    const results = await allSettled([
+      fetchCsv(GIDS.menu),
+      fetchCsv(GIDS.promos),
+      fetchCsv(GIDS.settings),
+    ]);
+    if (results[0].status === 'fulfilled') {
+      return {
+        src: 'gviz',
+        data: {
+          menu:     parseMenu(parseCSV(results[0].value)),
+          promos:   results[1].status === 'fulfilled' ? parsePromos(parseCSV(results[1].value)) : [],
+          settings: results[2].status === 'fulfilled' ? parseSettings(parseCSV(results[2].value)) : {},
+        },
+        errs: results.map(function (r, i) {
+          var name = ['меню', 'акции', 'настройки'][i];
+          if (r.status === 'rejected') {
+            return name + ': ' + ((r.reason && r.reason.message) || 'fail');
+          }
+          return null;
+        }).filter(Boolean),
+      };
+    }
+    return {
+      src: null,
+      errs: results.map(function (r, i) {
+        var name = ['меню', 'акции', 'настройки'][i];
+        return r.status === 'rejected'
+          ? name + ': ' + ((r.reason && r.reason.message) || 'fail')
+          : null;
+      }).filter(Boolean),
+    };
+  }
+
+  async function refresh() {
+    const t = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    const result = await fetchFreshData();
+
+    if (result.data && result.data.menu && result.data.menu.length) {
+      const d = result.data;
+      if (d.settings) applySettings(d.settings);
+      if (d.promos) renderPromos(d.promos);
+      renderMenu(d.menu);
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (_) {}
+      setUpdated('обновлено ' + t, false);
+      return;
+    }
+
+    // Свежие данные получить не смогли — пробуем кеш
+    const cached = loadCache();
+    if (cached.menu && cached.menu.length) {
+      if (cached.settings) applySettings(cached.settings);
+      if (cached.promos) renderPromos(cached.promos);
+      renderMenu(cached.menu);
+      setUpdated('из кеша · ' + t, true);
+      return;
+    }
+
+    // Совсем нечего показать
+    setUpdated('нет связи · ' + t, true);
+    var errStr = (result.errs || []).join(' · ') || 'unknown';
+    document.getElementById('main').innerHTML =
+      '<div class="placeholder error">не удалось загрузить меню<br/>' +
+      '<span style="font-size:0.65em;opacity:0.7;display:block;margin-top:8px">' + errStr + '</span></div>';
+  }
+
+  // === BOOTSTRAP из встроенных данных (build.py) ===
+  // Сначала пробуем отрендерить из inline-JSON. Это критично для слабых ТВ-браузеров,
+  // у которых fetch к docs.google.com может зависать. Меню видно сразу, без ожидания сети.
+  function loadInlineData() {
+    var el = document.getElementById('menu-data');
+    if (!el) return null;
+    var txt = (el.textContent || '').trim();
+    if (!txt) return null;
+    try {
+      var d = JSON.parse(txt);
+      if (!d || typeof d !== 'object') return null;
+      if (!d.menu || !d.menu.length) return null;
+      return d;
+    } catch (e) { return null; }
+  }
+
+  var bootData = loadInlineData();
+  if (bootData) {
+    if (bootData.settings) applySettings(bootData.settings);
+    if (bootData.promos) renderPromos(bootData.promos);
+    if (bootData.menu) renderMenu(bootData.menu);
+    var t0 = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    setUpdated('меню · ' + t0, false);
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({
+        menu: bootData.menu,
+        promos: bootData.promos,
+        settings: bootData.settings,
+      }));
+    } catch (_) {}
+  } else {
+    // Fallback (dev-режим): тикающий счётчик в плейсхолдере, чтобы видеть, что JS живой.
+    var loadingSec = 0;
+    var loadingTimer = setInterval(function () {
+      var el = document.querySelector('#main .placeholder');
+      if (el) {
+        loadingSec++;
+        el.textContent = 'загрузка меню… ' + loadingSec + ' c';
+      } else {
+        clearInterval(loadingTimer);
+      }
+    }, 1000);
+  }
+
+  refresh();
+  setInterval(refresh, REFRESH_MS);
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+name: build & deploy lintu menu
+
+on:
+  # ручной запуск кнопкой в GitHub Actions
+  workflow_dispatch:
+
+  # пуш в main: пересобирает и катит
+  push:
+    branches: [main]
+
+  # cron каждые 5 минут — авто-обновление при правках в Google Sheet
+  schedule:
+    - cron: '*/5 * * * *'
+
+  # внешний триггер от Apps Script (Sheet) или другого webhook'а
+  repository_dispatch:
+    types: [sheet-changed]
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: build dist/ from Google Sheets
+        run: python3 scripts/build.py
+
+      - name: deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=lintu-menu --branch=main
